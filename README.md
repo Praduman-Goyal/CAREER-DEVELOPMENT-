@@ -42,6 +42,7 @@ Pathcraft creates a closed-loop workflow inside a single student workspace:
 - **AI Integration:** `@google/genai` (Google Gemini API with structured JSON schema outputs and multimodal PDF/text analysis)
 
 ---
+## Pathtrack Link : https://pathcraft-01.ai.studio/
 
 ## How to Run the Project
 
@@ -97,3 +98,4 @@ Pathcraft uses the **Google Gemini API (`@google/genai`)** with structured JSON 
    - Audits resume and portfolio text to infer verified skill proficiency levels (`0–5`), confidence scores, and evidence strings that reconcile against student self-ratings.
 4. **Personalized Roadmap Generation & Adaptation (`/api/ai/generate-roadmap`, `/api/ai/adapt-roadmap`):**
    - Sequences actionable courses, hands-on projects, certifications, and portfolio deliverables targeted specifically to open skill gaps, and dynamically re-plans remaining steps around skipped milestones or schedule changes while keeping completed milestones intact.
+5. 
