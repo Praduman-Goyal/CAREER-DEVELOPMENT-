@@ -18,6 +18,7 @@ import { RoadmapView } from "./components/RoadmapView.tsx";
 import { SettingsView } from "./components/SettingsView.tsx";
 import { SkillGapsView } from "./components/SkillGapsView.tsx";
 import { SkillsView } from "./components/SkillsView.tsx";
+import { ToastProvider, useToast } from "./components/ToastContext.tsx";
 import type { WorkspacePayload } from "./types.ts";
 
 const NAV_ITEMS: Array<{
@@ -33,7 +34,8 @@ const NAV_ITEMS: Array<{
   { id: "settings", label: "Settings", icon: Settings },
 ];
 
-export default function App() {
+function AppContent() {
+  const { showToast } = useToast();
   const [booting, setBooting] = useState(true);
   const [workspace, setWorkspace] = useState<WorkspacePayload | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>(() => {
@@ -90,13 +92,26 @@ export default function App() {
     setWorkspace(null);
     setActiveTab("overview");
     document.documentElement.classList.remove("dark");
+    showToast({ type: "info", title: "Signed out", description: "Your workspace data remains saved for next sign-in." });
   };
 
   const handleToggleMode = async () => {
     if (!workspace) return;
     const nextMode = workspace.student.dashboard_mode === "modern" ? "classic" : "modern";
-    const res = await updateProfileSettings({ dashboard_mode: nextMode });
-    setWorkspace(res.workspace);
+    try {
+      const res = await updateProfileSettings({ dashboard_mode: nextMode });
+      setWorkspace(res.workspace);
+      showToast({
+        type: "success",
+        title: `Switched to ${nextMode === "modern" ? "Modern" : "Classic"} Mode`,
+      });
+    } catch (err) {
+      showToast({
+        type: "error",
+        title: "Could not switch mode",
+        description: err instanceof Error ? err.message : "Please try again.",
+      });
+    }
   };
 
   if (booting) {
@@ -321,6 +336,11 @@ export default function App() {
                   setWorkspace(null);
                   setActiveTab("overview");
                   document.documentElement.classList.remove("dark");
+                  showToast({
+                    type: "info",
+                    title: "Account deleted",
+                    description: "Your Pathcraft profile and workspace records have been removed.",
+                  });
                 }}
               />
             )}
@@ -330,3 +350,12 @@ export default function App() {
     </div>
   );
 }
+
+export default function App() {
+  return (
+    <ToastProvider>
+      <AppContent />
+    </ToastProvider>
+  );
+}
+

@@ -1,42 +1,87 @@
 import React, { useState } from "react";
-import { ArrowRight, Check, Compass, GitBranch, Layers, Target } from "lucide-react";
+import { ArrowRight, Check, Compass, Eye, EyeOff, GitBranch, Layers, Target } from "lucide-react";
 import { loginDemoProfile, loginStudent, registerStudent } from "../api.ts";
 import type { WorkspacePayload } from "../types.ts";
+import { useToast } from "./ToastContext.tsx";
 
 interface AuthLandingProps {
   onAuthenticated: (workspace: WorkspacePayload) => void;
 }
 
 export const AuthLanding: React.FC<AuthLandingProps> = ({ onAuthenticated }) => {
+  const { showToast, updateToast } = useToast();
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [college, setCollege] = useState("");
   const [degreeYear, setDegreeYear] = useState("");
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [alreadyRegisteredHint, setAlreadyRegisteredHint] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setAlreadyRegisteredHint(false);
+
+    const trimmedEmail = email.trim().toLowerCase();
+    const trimmedName = name.trim();
+
+    if (authMode === "register" && !trimmedName) {
+      setError("Please enter your full name.");
+      return;
+    }
+    if (!trimmedEmail || !trimmedEmail.includes("@")) {
+      setError("Please enter a valid student email address.");
+      return;
+    }
+    if (!password || password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+
     setLoading("form");
+    const toastId = showToast({
+      type: "loading",
+      title: authMode === "register" ? "Creating your Pathcraft account..." : "Signing in to your workspace...",
+    });
+
     try {
       if (authMode === "register") {
         const res = await registerStudent({
-          name,
-          email,
+          name: trimmedName,
+          email: trimmedEmail,
           password,
-          college,
-          degree_year: degreeYear,
+          college: college.trim(),
+          degree_year: degreeYear.trim(),
+        });
+        updateToast(toastId, {
+          type: "success",
+          title: `Account created! Welcome, ${res.workspace.student.name}`,
+          description: "Upload your resume in Career Discovery to build your full career report.",
         });
         onAuthenticated(res.workspace);
       } else {
-        const res = await loginStudent({ email, password });
+        const res = await loginStudent({ email: trimmedEmail, password });
+        updateToast(toastId, {
+          type: "success",
+          title: `Welcome back, ${res.workspace.student.name}`,
+        });
         onAuthenticated(res.workspace);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed.");
+      const message = err instanceof Error ? err.message : "Authentication failed.";
+      setError(message);
+      if (authMode === "register" && message.toLowerCase().includes("already exists")) {
+        setAlreadyRegisteredHint(true);
+      }
+      updateToast(toastId, {
+        type: "error",
+        title: authMode === "register" ? "Could not create account" : "Sign-in failed",
+        description: message,
+      });
     } finally {
       setLoading(null);
     }
@@ -44,12 +89,27 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({ onAuthenticated }) => 
 
   const handleDemo = async (profile: "aarav" | "priya") => {
     setError(null);
+    setAlreadyRegisteredHint(false);
     setLoading(profile);
+    const toastId = showToast({
+      type: "loading",
+      title: "Loading sample student profile...",
+    });
     try {
       const res = await loginDemoProfile(profile);
+      updateToast(toastId, {
+        type: "success",
+        title: `Opened ${res.workspace.student.name}'s workspace`,
+      });
       onAuthenticated(res.workspace);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load demo profile.");
+      const message = err instanceof Error ? err.message : "Unable to load demo profile.";
+      setError(message);
+      updateToast(toastId, {
+        type: "error",
+        title: "Demo launch failed",
+        description: message,
+      });
     } finally {
       setLoading(null);
     }
@@ -176,6 +236,7 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({ onAuthenticated }) => 
                 onClick={() => {
                   setAuthMode("login");
                   setError(null);
+                  setAlreadyRegisteredHint(false);
                 }}
                 className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
                   authMode === "login"
@@ -190,6 +251,7 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({ onAuthenticated }) => 
                 onClick={() => {
                   setAuthMode("register");
                   setError(null);
+                  setAlreadyRegisteredHint(false);
                 }}
                 className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
                   authMode === "register"
@@ -206,19 +268,34 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({ onAuthenticated }) => 
                 role="alert"
                 className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
               >
-                {error}
+                <div>{error}</div>
+                {alreadyRegisteredHint && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode("login");
+                      setError(null);
+                      setAlreadyRegisteredHint(false);
+                    }}
+                    className="mt-1.5 text-xs font-semibold text-blue-700 underline hover:text-blue-800 dark:text-blue-400"
+                  >
+                    Switch to Student Sign In with this email
+                  </button>
+                )}
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
               {authMode === "register" && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                  <label htmlFor="auth-name" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                     Full Name
                   </label>
                   <input
+                    id="auth-name"
                     type="text"
                     required
+                    autoComplete="name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Riya Deshmukh"
@@ -228,12 +305,14 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({ onAuthenticated }) => 
               )}
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                <label htmlFor="auth-email" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                   Student Email
                 </label>
                 <input
+                  id="auth-email"
                   type="email"
                   required
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@university.edu"
@@ -242,28 +321,42 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({ onAuthenticated }) => 
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                <label htmlFor="auth-password" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                   Password
                 </label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 6 characters"
-                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                />
+                <div className="relative mt-1.5">
+                  <input
+                    id="auth-password"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    minLength={6}
+                    autoComplete={authMode === "register" ? "new-password" : "current-password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="At least 6 characters"
+                    className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-10 pl-3.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
 
               {authMode === "register" && (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                    <label htmlFor="auth-college" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                       College / Institute
                     </label>
                     <input
+                      id="auth-college"
                       type="text"
+                      autoComplete="organization"
                       value={college}
                       onChange={(e) => setCollege(e.target.value)}
                       placeholder="e.g. NIT Surathkal"
@@ -271,10 +364,11 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({ onAuthenticated }) => 
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                    <label htmlFor="auth-degree" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                       Degree & Year
                     </label>
                     <input
+                      id="auth-degree"
                       type="text"
                       value={degreeYear}
                       onChange={(e) => setDegreeYear(e.target.value)}
@@ -292,7 +386,9 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({ onAuthenticated }) => 
               >
                 <span>
                   {loading === "form"
-                    ? "Signing in..."
+                    ? authMode === "register"
+                      ? "Creating account..."
+                      : "Signing in..."
                     : authMode === "register"
                       ? "Create Student Account"
                       : "Sign In to Workspace"}

@@ -3,6 +3,7 @@ import { ArrowRight, Award, CheckCircle2, Flame, ShieldAlert, Snowflake, Trophy 
 import { updateMilestoneStatus, useStreakFreeze } from "../api.ts";
 import type { WorkspacePayload } from "../types.ts";
 import { ReadinessGauge, ScoreTrendChart } from "./ReadinessVisuals.tsx";
+import { useToast } from "./ToastContext.tsx";
 
 export type NavTab = "overview" | "discovery" | "skills" | "gaps" | "roadmap" | "settings";
 
@@ -17,6 +18,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onNavigate,
   onWorkspaceUpdate,
 }) => {
+  const { showToast } = useToast();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,8 +40,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     try {
       const res = await updateMilestoneStatus(id, status);
       onWorkspaceUpdate(res.workspace);
+      showToast({
+        type: status === "completed" ? "success" : "info",
+        title: status === "completed" ? "Milestone completed" : "Milestone started",
+        description: status === "completed" ? "Readiness score and skill gaps updated." : undefined,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update milestone.");
+      const msg = err instanceof Error ? err.message : "Could not update milestone.";
+      setError(msg);
+      showToast({ type: "error", title: "Milestone update failed", description: msg });
     } finally {
       setBusyId(null);
     }
@@ -51,8 +60,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     try {
       const res = await useStreakFreeze();
       onWorkspaceUpdate(res.workspace);
+      showToast({
+        type: "success",
+        title: "Streak freeze applied",
+        description: `${res.workspace.engagement.streak_freezes} freeze(s) remaining.`,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not apply streak freeze.");
+      const msg = err instanceof Error ? err.message : "Could not apply streak freeze.";
+      setError(msg);
+      showToast({ type: "error", title: "Could not apply freeze", description: msg });
     } finally {
       setBusyId(null);
     }

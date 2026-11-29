@@ -13,6 +13,7 @@ import {
 import { adaptRoadmap, generateRoadmap, updateMilestoneStatus } from "../api.ts";
 import type { MilestoneStatus, MilestoneType, RoadmapMilestone, WorkspacePayload } from "../types.ts";
 import type { NavTab } from "./OverviewView.tsx";
+import { useToast } from "./ToastContext.tsx";
 
 interface RoadmapViewProps {
   workspace: WorkspacePayload;
@@ -32,6 +33,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   onWorkspaceUpdate,
   onNavigate,
 }) => {
+  const { showToast, updateToast } = useToast();
   const [generating, setGenerating] = useState(false);
   const [adapting, setAdapting] = useState(false);
   const [busyMilestoneId, setBusyMilestoneId] = useState<string | null>(null);
@@ -67,12 +69,28 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
     setGenerating(true);
     setError(null);
     setNotice(null);
+    const toastId = showToast({
+      type: "loading",
+      title: "Generating AI learning roadmap...",
+      description: `Sequencing milestones around your open skill gaps for ${workspace.selected_path?.name ?? "your path"}.`,
+    });
     try {
       const res = await generateRoadmap();
       onWorkspaceUpdate(res.workspace);
       setNotice("Generated sequenced learning roadmap tailored to your open skill gaps.");
+      updateToast(toastId, {
+        type: "success",
+        title: "Learning roadmap ready",
+        description: `${res.workspace.roadmap?.milestones.length ?? 0} milestones sequenced.`,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to generate roadmap.");
+      const msg = err instanceof Error ? err.message : "Failed to generate roadmap.";
+      setError(msg);
+      updateToast(toastId, {
+        type: "error",
+        title: "Roadmap generation failed",
+        description: msg,
+      });
     } finally {
       setGenerating(false);
     }
@@ -83,6 +101,11 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
     setAdapting(true);
     setError(null);
     setNotice(null);
+    const toastId = showToast({
+      type: "loading",
+      title: "Adapting roadmap with AI...",
+      description: "Re-sequencing remaining milestones while preserving completed work.",
+    });
     try {
       const res = await adaptRoadmap(
         adaptReason.trim() || "Re-sequence remaining milestones around skipped steps and current pace."
@@ -91,8 +114,18 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
       setShowAdaptForm(false);
       setAdaptReason("");
       setNotice("Roadmap adapted while preserving your completed milestones.");
+      updateToast(toastId, {
+        type: "success",
+        title: "Roadmap adapted",
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to adapt roadmap.");
+      const msg = err instanceof Error ? err.message : "Failed to adapt roadmap.";
+      setError(msg);
+      updateToast(toastId, {
+        type: "error",
+        title: "Roadmap adaptation failed",
+        description: msg,
+      });
     } finally {
       setAdapting(false);
     }
@@ -107,9 +140,25 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
       onWorkspaceUpdate(res.workspace);
       if (status === "completed") {
         setNotice(`Completed "${milestone.title}". Skill gaps and Career Readiness Score updated.`);
+        showToast({
+          type: "success",
+          title: `Completed "${milestone.title}"`,
+          description: "Skill gaps and readiness score updated.",
+        });
+      } else {
+        showToast({
+          type: "info",
+          title: `Milestone marked ${status.replace("_", " ")}`,
+        });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update milestone.");
+      const msg = err instanceof Error ? err.message : "Failed to update milestone.";
+      setError(msg);
+      showToast({
+        type: "error",
+        title: "Milestone update failed",
+        description: msg,
+      });
     } finally {
       setBusyMilestoneId(null);
     }

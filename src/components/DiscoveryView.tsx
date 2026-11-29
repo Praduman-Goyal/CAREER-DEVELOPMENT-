@@ -3,6 +3,7 @@ import { Check, Compass, FileText, GitCompare, Loader2, Sparkles, Upload } from 
 import { analyzeResumeReport, runCareerDiscovery, selectCareerPath } from "../api.ts";
 import type { IntakeAnswers, WorkspacePayload } from "../types.ts";
 import type { NavTab } from "./OverviewView.tsx";
+import { useToast } from "./ToastContext.tsx";
 
 interface DiscoveryViewProps {
   workspace: WorkspacePayload;
@@ -35,6 +36,7 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
   onWorkspaceUpdate,
   onNavigate,
 }) => {
+  const { showToast, updateToast } = useToast();
   const existingIntake = workspace.student.intake;
   const [excites, setExcites] = useState(
     existingIntake?.excites ??
@@ -75,7 +77,9 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
-      setError("Resume file must be 5 MB or smaller.");
+      const msg = "Resume file must be 5 MB or smaller.";
+      setError(msg);
+      showToast({ type: "error", title: "File too large", description: msg });
       return;
     }
 
@@ -83,6 +87,11 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
     setAnalyzingResume(true);
     setError(null);
     setNotice(null);
+    const toastId = showToast({
+      type: "loading",
+      title: `Uploading & analyzing ${file.name}...`,
+      description: "Gemini AI is building your portfolio, career paths, skills, and starter roadmap.",
+    });
 
     try {
       if (mimeType === "application/pdf") {
@@ -105,11 +114,21 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
         });
         onWorkspaceUpdate(res.workspace);
       }
-      setNotice(
-        `AI analyzed ${file.name} and generated your project portfolio, recommended career paths, inferred skills, gaps, and starter roadmap.`
-      );
+      const successMsg = `AI analyzed ${file.name} and generated your project portfolio, recommended career paths, inferred skills, gaps, and starter roadmap.`;
+      setNotice(successMsg);
+      updateToast(toastId, {
+        type: "success",
+        title: "Resume report ready",
+        description: `Portfolio, fitting career paths, skills, and roadmap updated from ${file.name}.`,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not analyze the uploaded resume.");
+      const msg = err instanceof Error ? err.message : "Could not analyze the uploaded resume.";
+      setError(msg);
+      updateToast(toastId, {
+        type: "error",
+        title: "Resume analysis failed",
+        description: msg,
+      });
     } finally {
       setAnalyzingResume(false);
     }
@@ -118,12 +137,19 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
   const handleAnalyzeExistingOrPastedResume = async () => {
     const textToAnalyze = (showPasteBox && pastedResume.trim()) ? pastedResume.trim() : workspace.student.resume_text;
     if (!textToAnalyze?.trim()) {
-      setError("Upload a PDF/TXT resume file or paste your resume text first.");
+      const msg = "Upload a PDF/TXT resume file or paste your resume text first.";
+      setError(msg);
+      showToast({ type: "error", title: "No resume content", description: msg });
       return;
     }
     setAnalyzingResume(true);
     setError(null);
     setNotice(null);
+    const toastId = showToast({
+      type: "loading",
+      title: "Reading resume & building career report...",
+      description: "Extracting project portfolio, career paths, skills, and starter roadmap.",
+    });
     try {
       const res = await analyzeResumeReport({
         filename: workspace.student.resume_filename || "resume.txt",
@@ -133,11 +159,22 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
       onWorkspaceUpdate(res.workspace);
       setShowPasteBox(false);
       setPastedResume("");
-      setNotice(
-        "AI read your resume and built your project portfolio summary, fitting career paths, skill inventory, and roadmap."
-      );
+      const successMsg =
+        "AI read your resume and built your project portfolio summary, fitting career paths, skill inventory, and roadmap.";
+      setNotice(successMsg);
+      updateToast(toastId, {
+        type: "success",
+        title: "Career report updated",
+        description: "Portfolio summary, fitting paths, skills, and roadmap are ready.",
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Resume analysis failed.");
+      const msg = err instanceof Error ? err.message : "Resume analysis failed.";
+      setError(msg);
+      updateToast(toastId, {
+        type: "error",
+        title: "Resume analysis failed",
+        description: msg,
+      });
     } finally {
       setAnalyzingResume(false);
     }
@@ -148,6 +185,11 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
     setRunningAi(true);
     setError(null);
     setNotice(null);
+    const toastId = showToast({
+      type: "loading",
+      title: "Processing Career Discovery report...",
+      description: "Matching your interests, resume, and portfolio against career paths.",
+    });
     try {
       const payload: IntakeAnswers = {
         excites,
@@ -160,8 +202,19 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
       const res = await runCareerDiscovery(payload);
       onWorkspaceUpdate(res.workspace);
       setNotice("Career Discovery updated based on your intake, resume, and project portfolio.");
+      updateToast(toastId, {
+        type: "success",
+        title: "Career paths discovered",
+        description: `${res.workspace.suggestions.length} recommended paths generated.`,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "AI Career Discovery failed.");
+      const msg = err instanceof Error ? err.message : "AI Career Discovery failed.";
+      setError(msg);
+      updateToast(toastId, {
+        type: "error",
+        title: "Career Discovery failed",
+        description: msg,
+      });
     } finally {
       setRunningAi(false);
     }
@@ -170,6 +223,10 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
   const handleSelectPath = async (pathId: string) => {
     setSelectingId(pathId);
     setError(null);
+    const toastId = showToast({
+      type: "loading",
+      title: "Updating target career path...",
+    });
     try {
       const compareOther =
         compareIds && compareIds.includes(pathId)
@@ -178,8 +235,19 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
       const res = await selectCareerPath(pathId, compareOther);
       onWorkspaceUpdate(res.workspace);
       setNotice("Target career path updated. Skill gaps and readiness score now reflect this path.");
+      updateToast(toastId, {
+        type: "success",
+        title: `Selected ${res.workspace.selected_path?.name || "career path"}`,
+        description: "Skill gaps and readiness score recalculated.",
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not select career path.");
+      const msg = err instanceof Error ? err.message : "Could not select career path.";
+      setError(msg);
+      updateToast(toastId, {
+        type: "error",
+        title: "Could not update path",
+        description: msg,
+      });
     } finally {
       setSelectingId(null);
     }

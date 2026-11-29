@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Loader2, Sparkles } from "lucide-react";
 import { inferSkillsFromProfile, reconcileSkill, saveSelfAssessment } from "../api.ts";
 import type { SkillCategory, WorkspacePayload } from "../types.ts";
 import type { NavTab } from "./OverviewView.tsx";
+import { useToast } from "./ToastContext.tsx";
 
 interface SkillsViewProps {
   workspace: WorkspacePayload;
@@ -15,6 +16,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
   onWorkspaceUpdate,
   onNavigate,
 }) => {
+  const { showToast, updateToast } = useToast();
   const [inferring, setInferring] = useState(false);
   const [savingRatings, setSavingRatings] = useState(false);
   const [reconcilingId, setReconcilingId] = useState<string | null>(null);
@@ -51,12 +53,28 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
     setInferring(true);
     setError(null);
     setNotice(null);
+    const toastId = showToast({
+      type: "loading",
+      title: "Extracting skills from resume & portfolio...",
+      description: "AI is reconciling demonstrated evidence against your profile.",
+    });
     try {
       const res = await inferSkillsFromProfile();
       onWorkspaceUpdate(res.workspace);
       setNotice("AI extracted skills from your resume and project portfolio and updated reconciliation.");
+      updateToast(toastId, {
+        type: "success",
+        title: "Skills extracted",
+        description: `${res.workspace.skills.length} skills reconciled in your matrix.`,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to infer skills.");
+      const msg = err instanceof Error ? err.message : "Failed to infer skills.";
+      setError(msg);
+      updateToast(toastId, {
+        type: "error",
+        title: "Skill extraction failed",
+        description: msg,
+      });
     } finally {
       setInferring(false);
     }
@@ -67,6 +85,10 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
     setSavingRatings(true);
     setError(null);
     setNotice(null);
+    const toastId = showToast({
+      type: "loading",
+      title: "Saving self-assessment...",
+    });
     try {
       const ratings = checklistSkills.map((c) => ({
         skill_name: c.skill_name,
@@ -76,8 +98,19 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
       const res = await saveSelfAssessment(ratings);
       onWorkspaceUpdate(res.workspace);
       setNotice("Self-assessment saved and reconciled against demonstrated evidence.");
+      updateToast(toastId, {
+        type: "success",
+        title: "Self-assessment saved",
+        description: "Skill matrix and gaps updated.",
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save self-assessment.");
+      const msg = err instanceof Error ? err.message : "Failed to save self-assessment.";
+      setError(msg);
+      updateToast(toastId, {
+        type: "error",
+        title: "Save failed",
+        description: msg,
+      });
     } finally {
       setSavingRatings(false);
     }
@@ -91,6 +124,10 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
     setReconcilingId(skillId);
     setError(null);
     setNotice(null);
+    const toastId = showToast({
+      type: "loading",
+      title: "Updating skill reconciliation...",
+    });
     try {
       const res = await reconcileSkill({
         skill_id: skillId,
@@ -100,8 +137,18 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
       });
       onWorkspaceUpdate(res.workspace);
       setNotice("Skill reconciliation updated.");
+      updateToast(toastId, {
+        type: "success",
+        title: "Skill reconciled",
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reconcile skill.");
+      const msg = err instanceof Error ? err.message : "Failed to reconcile skill.";
+      setError(msg);
+      updateToast(toastId, {
+        type: "error",
+        title: "Reconciliation failed",
+        description: msg,
+      });
     } finally {
       setReconcilingId(null);
     }

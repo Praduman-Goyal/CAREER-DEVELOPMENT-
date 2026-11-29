@@ -7,6 +7,7 @@ import {
   updateProfileSettings,
 } from "../api.ts";
 import type { DashboardMode, ThemeMode, WorkspacePayload } from "../types.ts";
+import { useToast } from "./ToastContext.tsx";
 
 interface SettingsViewProps {
   workspace: WorkspacePayload;
@@ -32,6 +33,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onWorkspaceUpdate,
   onAccountDeleted,
 }) => {
+  const { showToast, updateToast } = useToast();
   const s = workspace.student;
   const [name, setName] = useState(s.name);
   const [college, setCollege] = useState(s.college);
@@ -69,6 +71,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setSaving(true);
     setError(null);
     setNotice(null);
+    const toastId = showToast({
+      type: "loading",
+      title: "Saving profile & settings...",
+    });
     try {
       const res = await updateProfileSettings({
         name,
@@ -84,8 +90,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       });
       onWorkspaceUpdate(res.workspace);
       setNotice("Settings, resume, and project portfolio saved.");
+      updateToast(toastId, {
+        type: "success",
+        title: "Profile & settings saved",
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save settings.");
+      const msg = err instanceof Error ? err.message : "Failed to save settings.";
+      setError(msg);
+      updateToast(toastId, {
+        type: "error",
+        title: "Could not save settings",
+        description: msg,
+      });
     } finally {
       setSaving(false);
     }
@@ -97,9 +113,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     try {
       const res = await updateProfileSettings({ dashboard_mode: nextMode });
       onWorkspaceUpdate(res.workspace);
-      setNotice(`Switched dashboard to ${nextMode === "modern" ? "Modern" : "Classic"} Mode.`);
+      const msg = `Switched dashboard to ${nextMode === "modern" ? "Modern" : "Classic"} Mode.`;
+      setNotice(msg);
+      showToast({ type: "success", title: msg });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to switch mode.");
+      const msg = err instanceof Error ? err.message : "Failed to switch mode.";
+      setError(msg);
+      showToast({ type: "error", title: "Mode switch failed", description: msg });
     }
   };
 
@@ -109,8 +129,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     try {
       const res = await updateProfileSettings({ theme: nextTheme });
       onWorkspaceUpdate(res.workspace);
+      showToast({
+        type: "success",
+        title: `Switched to ${nextTheme === "dark" ? "Dark" : "Light"} theme`,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to switch theme.");
+      const msg = err instanceof Error ? err.message : "Failed to switch theme.";
+      setError(msg);
+      showToast({ type: "error", title: "Theme switch failed", description: msg });
     }
   };
 
@@ -119,7 +145,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     e.target.value = "";
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      setError("Resume file must be 5 MB or smaller.");
+      const msg = "Resume file must be 5 MB or smaller.";
+      setError(msg);
+      showToast({ type: "error", title: "File too large", description: msg });
       return;
     }
 
@@ -135,6 +163,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setAnalyzingResume(true);
     setError(null);
     setNotice(null);
+    const toastId = showToast({
+      type: "loading",
+      title: `Uploading & analyzing ${file.name}...`,
+      description: "Extracting portfolio, career paths, skills, gaps, and starter roadmap.",
+    });
 
     try {
       if (isPdf) {
@@ -158,8 +191,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setNotice(
         `AI extracted your resume & portfolio from ${file.name} and updated your Career Paths, Skills, Gaps, and Roadmap.`
       );
+      updateToast(toastId, {
+        type: "success",
+        title: "Resume analyzed & saved",
+        description: `Workspace updated from ${file.name}.`,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to read uploaded resume.");
+      const msg = err instanceof Error ? err.message : "Failed to read uploaded resume.";
+      setError(msg);
+      updateToast(toastId, {
+        type: "error",
+        title: "Resume upload failed",
+        description: msg,
+      });
     } finally {
       setAnalyzingResume(false);
     }
@@ -167,12 +211,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleAnalyzeResumeText = async () => {
     if (!resumeText.trim()) {
-      setError("Paste resume text or upload a file before analyzing.");
+      const msg = "Paste resume text or upload a file before analyzing.";
+      setError(msg);
+      showToast({ type: "error", title: "No resume text", description: msg });
       return;
     }
     setAnalyzingResume(true);
     setError(null);
     setNotice(null);
+    const toastId = showToast({
+      type: "loading",
+      title: "Analyzing resume with AI...",
+      description: "Updating Portfolio, Career Paths, Skills, Gaps, and Roadmap.",
+    });
     try {
       const res = await analyzeResumeReport({
         filename: resumeFilename || "resume.txt",
@@ -181,8 +232,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       });
       onWorkspaceUpdate(res.workspace);
       setNotice("AI analyzed your resume and updated Portfolio, Career Paths, Skills, Gaps, and Roadmap.");
+      updateToast(toastId, {
+        type: "success",
+        title: "Resume report updated",
+        description: "Portfolio, career paths, skills, and roadmap are refreshed.",
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to analyze resume.");
+      const msg = err instanceof Error ? err.message : "Failed to analyze resume.";
+      setError(msg);
+      updateToast(toastId, {
+        type: "error",
+        title: "Resume analysis failed",
+        description: msg,
+      });
     } finally {
       setAnalyzingResume(false);
     }
@@ -190,6 +252,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleExport = async () => {
     setError(null);
+    const toastId = showToast({
+      type: "loading",
+      title: "Preparing data export...",
+    });
     try {
       const payload = await exportStudentData();
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -199,19 +265,44 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       anchor.download = "pathcraft-student-data-export.json";
       anchor.click();
       URL.revokeObjectURL(url);
+      updateToast(toastId, {
+        type: "success",
+        title: "Data exported",
+        description: "Downloaded pathcraft-student-data-export.json",
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not export data.");
+      const msg = err instanceof Error ? err.message : "Could not export data.";
+      setError(msg);
+      updateToast(toastId, {
+        type: "error",
+        title: "Export failed",
+        description: msg,
+      });
     }
   };
 
   const handleDeleteAccount = async () => {
     setDeleting(true);
     setError(null);
+    const toastId = showToast({
+      type: "loading",
+      title: s.is_demo ? "Ending demo session..." : "Deleting account and data...",
+    });
     try {
       await deleteStudentAccount();
+      updateToast(toastId, {
+        type: "success",
+        title: s.is_demo ? "Demo session ended" : "Account permanently deleted",
+      });
       onAccountDeleted();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete account.");
+      const msg = err instanceof Error ? err.message : "Could not delete account.";
+      setError(msg);
+      updateToast(toastId, {
+        type: "error",
+        title: "Could not delete account",
+        description: msg,
+      });
       setDeleting(false);
     }
   };
@@ -333,8 +424,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onClick={async () => {
                   const next = !leaderboardOptIn;
                   setLeaderboardOptIn(next);
-                  const res = await updateProfileSettings({ leaderboard_opt_in: next });
-                  onWorkspaceUpdate(res.workspace);
+                  try {
+                    const res = await updateProfileSettings({ leaderboard_opt_in: next });
+                    onWorkspaceUpdate(res.workspace);
+                    showToast({
+                      type: "success",
+                      title: next ? "Peer cohort comparison enabled" : "Peer cohort comparison paused",
+                    });
+                  } catch (err) {
+                    setLeaderboardOptIn(!next);
+                    showToast({
+                      type: "error",
+                      title: "Could not update preference",
+                      description: err instanceof Error ? err.message : "Please try again.",
+                    });
+                  }
                 }}
                 className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
                   leaderboardOptIn ? "bg-blue-700" : "bg-slate-300 dark:bg-slate-700"
