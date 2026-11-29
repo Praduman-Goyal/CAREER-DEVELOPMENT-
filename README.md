@@ -43,6 +43,8 @@ Pathcraft creates a closed-loop workflow inside a single student workspace:
 
 ---
 ## Pathcraft Link : https://pathcraft-01.ai.studio/
+##
+**Video Link : https://drive.google.com/file/d/1Fo494pJaKZZXpxWn4Fpjn-hCIlyeej3N/view?usp=drive_link
 
 ## How to Run the Project
 
