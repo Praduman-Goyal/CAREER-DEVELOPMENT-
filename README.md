@@ -42,7 +42,7 @@ Pathcraft creates a closed-loop workflow inside a single student workspace:
 - **AI Integration:** `@google/genai` (Google Gemini API with structured JSON schema outputs and multimodal PDF/text analysis)
 
 ---
-## Pathtrack Link : https://pathcraft-01.ai.studio/
+## Pathcraft Link : https://pathcraft-01.ai.studio/
 
 ## How to Run the Project
 
