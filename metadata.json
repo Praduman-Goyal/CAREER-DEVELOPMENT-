@@ -1,0 +1,6 @@
+{
+  "name": "Pathcraft",
+  "description": "AI-powered student career development platform connecting career discovery, skill reconciliation, gap identification, personalized learning roadmaps, and Career Readiness scoring.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
